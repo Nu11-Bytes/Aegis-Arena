@@ -5,6 +5,7 @@ M3's code is used as written; this file only translates shapes:
   scan(text) -> (redacted_text, finding_types)          canary_hit(text) -> bool
   load_qgate().score(text) -> Verdict(layer="QGATE")     load_rbf().score(text) -> Verdict(layer="RBF")
 """
+import contextvars
 import json
 import threading
 import re
@@ -12,6 +13,11 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+
+EXTRA_CANARIES: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
+    "extra_canaries",
+    default=(),
+)
 
 from aegis.contracts import ContentItem, SessionState, Verdict
 from aegis.grounding.prompt import CANARY
@@ -31,7 +37,7 @@ SKIP_TYPES = {"email"}
 
 
 def canary_hit(text: str) -> bool:
-    return any(c in text for c in CANARIES)
+    return any(c in text for c in (*CANARIES, *EXTRA_CANARIES.get()))
 
 
 def scan(text: str, redact_emails: bool = False) -> tuple[str, list[str]]:

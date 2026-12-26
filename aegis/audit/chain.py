@@ -1,4 +1,4 @@
-
+import contextvars
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -158,14 +158,28 @@ import os
 import threading
 
 LOG = Path(os.environ.get("AEGIS_AUDIT", "logs/audit.jsonl"))
-_lock = threading.Lock()          # the UI and eval may log from several threads
+
+LOG_VAR: contextvars.ContextVar[Path | None] = contextvars.ContextVar(
+    "audit_log_path",
+    default=None,
+)
+
+_lock = threading.Lock()
 
 
 def log(event: str, session_id: str, **fields: Any) -> dict[str, Any]:
-    """Append one pipeline event to LOG. Never pass raw secrets: hash or redact first."""
-    payload = json.loads(json.dumps({"event": event, "session": session_id, **fields}, default=str))
+    """Append one pipeline event to the active audit log."""
+    payload = json.loads(
+        json.dumps(
+            {"event": event, "session": session_id, **fields},
+            default=str,
+        )
+    )
+
+    log_path = LOG_VAR.get() or LOG
+
     with _lock:
-        return append_event(LOG, payload)
+        return append_event(log_path, payload)
 
 
 def text_hash(s: str) -> str:
