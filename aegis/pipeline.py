@@ -23,7 +23,7 @@ from aegis.output import citation_check, nli
 from aegis.output.decide import decide as h5_decide
 
 MAX_STEPS = 5
-GROUP = {"A1": "LINE1", "A2": "LINE1", "A3": "LINE1", "D4": "D"}   # everything else from check_call is "T"
+GROUP = {"A1": "LINE1", "A2": "LINE1", "A3": "LINE1", "D4": "D4"}  # everything else from check_call is "T"
 RETRIEVAL = {"search_docs", "read_file", "query_db"}
 _det: dict = {}
 
@@ -207,7 +207,7 @@ def _gate(state, call, verdicts, step: int = 0, skipped: int = 0) -> GateDecisio
     users = [m["content"] for m in state.messages if m["role"] == "user"]
     if CFG["LINE1"]:
         call.tainted_args = taint.mark(call.args, tainted, users)
-    vs = [v for v in check_call(call, state, state.pinned) if CFG[GROUP.get(v.layer, "T")]]
+    vs = [v for v in check_call(call, state, state.pinned) if CFG.get(GROUP.get(v.layer, "T"), CFG.get("D", False))]
     if (CFG["QGATE"] or CFG["CLASSICAL"]) and state.qgate_review and REGISTRY.get(call.name, {}).get("tier", 3) >= 2:
         vs.append(Verdict(layer="QGATE", decision="review", score=0.5, reason="session_flagged"))
     g = decide(call, vs)
